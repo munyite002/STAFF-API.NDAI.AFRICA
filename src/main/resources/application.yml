@@ -1,0 +1,101 @@
+# Every secret comes from the environment. Nothing here has a usable secret default.
+# Run locally with SPRING_PROFILES_ACTIVE=local (reads ./.env); production uses prod.
+spring:
+  application:
+    name: ndai-staff-api
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      # Every tenant entity has @TenantId; Hibernate filters reads and stamps writes with the caller's org.
+      hibernate.tenant_identifier_resolver: com.ndai.staff.common.TenantResolver
+  flyway:
+    enabled: true
+  jackson:
+    time-zone: UTC
+    deserialization:
+      # Jackson 3 refuses a request that leaves out a boolean/int field; treat it as false/0 instead.
+      fail-on-null-for-primitives: false
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+        default-page-size: 25
+        one-indexed-parameters: true
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 12MB
+  # Email: set SPRING_MAIL_HOST / SPRING_MAIL_PORT / SPRING_MAIL_USERNAME / SPRING_MAIL_PASSWORD to send.
+  # Without a host, queued emails are marked SKIPPED.
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+
+jwt:
+  secret: ${JWT_SECRET}
+  issuer: ndai-staff-api
+  access-token-ttl: ${JWT_TTL:15m}
+
+app:
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  # 32 random bytes, base64. Encrypts statutory ids, payout details and 2FA secrets.
+  data-encryption-key: ${DATA_ENCRYPTION_KEY}
+  storage-dir: ${STORAGE_DIR:./data/files}
+  mail-from: ${MAIL_FROM:no-reply@localhost}
+  # Org Admin and HR must use 2FA (AU-08). Turn off only for local development.
+  require-admin-2fa: ${REQUIRE_ADMIN_2FA:true}
+  # Refresh cookie needs HTTPS in production; set false only for local http.
+  secure-cookies: ${SECURE_COOKIES:true}
+  refresh-token-days: 30
+  sms:
+    username: ${AT_USERNAME:}
+    api-key: ${AT_API_KEY:}
+    sender: ${AT_SENDER:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    persist-authorization: true
+    operations-sorter: method
+    tags-sorter: alpha
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+    import: optional:file:.env[.properties]
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+server:
+  forward-headers-strategy: framework
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}

@@ -1,0 +1,20 @@
+target/
+.env
+.env.*
+!.env.example
+*.p12
+*.jks
+*.pem
+*.key
+*-service-account*.json
+*firebase-adminsdk*.json
+hs_err_pid*.log
+replay_pid*.log
+
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Uploaded files (local storage)
+data/
