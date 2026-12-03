@@ -2,7 +2,10 @@ package com.ndai.staff.auth;
 
 import com.ndai.staff.audit.AuditService;
 import com.ndai.staff.common.ApiException;
+import com.ndai.staff.auth.AuthRecords.AuthToken;
+import com.ndai.staff.auth.AuthRecords.AuthTokenRepo;
 import com.ndai.staff.employee.Employee;
+import com.ndai.staff.employee.EmployeeRepository;
 import com.ndai.staff.employee.EmployeeService;
 import com.ndai.staff.security.CurrentUser;
 import com.ndai.staff.security.Role;
@@ -22,6 +25,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,10 +49,15 @@ class MemberController {
     private final PasswordEncoder passwordEncoder;
     private final AuditService audit;
     private final AuthService auth;
+    private final AuthTokenRepo authTokens;
+    private final EmployeeRepository employeeRepo;
 
     MemberController(MembershipRepository memberships, UserRepository users, EmployeeService employees,
-                     PasswordEncoder passwordEncoder, AuditService audit, AuthService auth) {
+                     PasswordEncoder passwordEncoder, AuditService audit, AuthService auth,
+                     AuthTokenRepo authTokens, EmployeeRepository employeeRepo) {
         this.auth = auth;
+        this.authTokens = authTokens;
+        this.employeeRepo = employeeRepo;
         this.memberships = memberships;
         this.users = users;
         this.employees = employees;
@@ -102,6 +113,37 @@ class MemberController {
         InviteCreated created = auth.createInvite(u.orgId(), e, roles);
         audit.record("member.invite", "employee", e.getId(), roles.toString());
         return created;
+    }
+
+    @Operation(summary = "Invites not accepted yet (Admin, HR): the latest invite per employee without a login, newest first",
+            description = "Links can't be shown again. To resend, call POST /members/invite for the employee: "
+                    + "it cancels the old link and returns a new one.")
+    @GetMapping("/invites")
+    @PreAuthorize("hasAnyRole('ORG_ADMIN','HR')")
+    @Transactional(readOnly = true)
+    List<InviteResponse> invites() {
+        UUID orgId = CurrentUser.get().orgId();
+        Set<UUID> withLogin = memberships.findByOrgIdOrderByCreatedAt(orgId).stream()
+                .map(Membership::getEmployeeId).collect(Collectors.toSet());
+        Map<UUID, AuthToken> latest = new LinkedHashMap<>();
+        for (AuthToken t : authTokens.findByPurposeAndOrgIdOrderByCreatedAtDesc("INVITE", orgId)) {
+            if (t.employeeId != null && !withLogin.contains(t.employeeId)) latest.putIfAbsent(t.employeeId, t);
+        }
+        // Tenant-filtered and skips deleted employees.
+        Map<UUID, Employee> people = employeeRepo.findAllById(latest.keySet()).stream()
+                .collect(Collectors.toMap(Employee::getId, Function.identity()));
+        Instant now = Instant.now();
+        return latest.values().stream().filter(t -> people.containsKey(t.employeeId)).map(t -> {
+            Employee e = people.get(t.employeeId);
+            Set<Role> roles = t.roles == null ? Set.of() : Arrays.stream(t.roles).map(Role::valueOf).collect(Collectors.toSet());
+            return new InviteResponse(e.getId(), e.displayName(), e.getWorkEmail(), roles, t.createdAt, t.expiresAt,
+                    inviteStatus(t, now));
+        }).toList();
+    }
+
+    /** Pending while the link still works; otherwise it expired (or was cancelled) and needs a resend. */
+    static InviteStatus inviteStatus(AuthToken t, Instant now) {
+        return t.usedAt == null && t.expiresAt.isAfter(now) ? InviteStatus.PENDING : InviteStatus.EXPIRED;
     }
 
     @Operation(summary = "Replace a member's roles (Admin). Not your own")

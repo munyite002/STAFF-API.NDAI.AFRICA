@@ -151,6 +151,8 @@ public final class AuthRecords {
         Optional<AuthToken> findByTokenHash(String tokenHash);
 
         List<AuthToken> findByPurposeAndEmployeeIdAndUsedAtIsNull(String purpose, UUID employeeId);
+
+        List<AuthToken> findByPurposeAndOrgIdOrderByCreatedAtDesc(String purpose, UUID orgId);
     }
 
     interface RecoveryCodeRepo extends JpaRepository<RecoveryCode, UUID> {

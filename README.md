@@ -22,6 +22,33 @@ Production (`prod` profile) hides Swagger unless `API_DOCS_ENABLED=true`.
 
 Tests: `.\mvnw.cmd test` runs the business-rule unit tests: leave, attendance, review scoring, status transitions and TOTP.
 
+## First Org Admin and HR logins
+
+`scripts/seed-accounts.sql` is plain SQL; run it with `psql` after the API has started once (so the tables exist):
+
+```bash
+read -s -p "Admin password: " A; echo; read -s -p "HR password: " H; echo
+sudo -u postgres psql -d ndai_staff -v admin_email=admin@ndai.africa -v hr_email=hr@ndai.africa -v admin_pw="$A" -v hr_pw="$H" < scripts/seed-accounts.sql
+```
+
+- **What it creates:** the "Ndai" organization, an Org Admin, an HR login in Human Resources, the Kenya leave types, the default checklists and the Tech review template.
+- **Rerunning:** it stops if the organization already exists, so a second run changes nothing.
+- **Passwords:** 10+ characters each.
+- **First sign-in:** each person sets up an authenticator app.
+
+## Giving an employee a login (until the web app has the button)
+
+`scripts/create-login.sql` gives an employee who is already in the portal a login with a temporary password:
+
+```bash
+read -s -p "Temporary password: " P; echo
+sudo -u postgres psql -d ndai_staff -v email=jane@ndai.africa -v password="$P" < scripts/create-login.sql
+```
+
+- **Roles:** add `-v role=MANAGER` or `-v role=FINANCE` for those roles.
+- **Rerunning:** it stops if the person already has a login.
+- **For the web app:** the same thing is the API call `POST /api/v1/members { employeeId, password, roles }`.
+
 ## Signing in (what the web app does)
 
 1. `POST /auth/signup` or `POST /auth/login`. The response is one of:
@@ -31,7 +58,7 @@ Tests: `.\mvnw.cmd test` runs the business-rule unit tests: leave, attendance, r
    - a list of `orgs`: log in again with `orgSlug`.
 2. Access tokens last 15 minutes. `POST /auth/refresh` with header `X-CSRF: 1` rotates the cookie and returns a new token. Reusing an old refresh token ends that session.
 3. Until the user acknowledges the privacy notice (`GET /privacy-notices/current`, then `POST /me/privacy-notice/acknowledge`), other endpoints return `PRIVACY_NOTICE_REQUIRED`.
-4. Staff join through `POST /members/invite`, which emails a link and also returns it. They accept with `POST /auth/accept-invite`.
+4. Staff join through `POST /members/invite`, which emails a link and also returns it. They accept with `POST /auth/accept-invite`. `GET /members/invites` lists invites not accepted yet (`PENDING` or `EXPIRED`). To resend, call `POST /members/invite` again: it cancels the old link and returns a new one.
 5. Device collectors send `X-Api-Key: nsk_...` to `POST /attendance/punches/bulk`. Create keys at `/api-keys`.
 
 In Swagger, the first admin needs an authenticator app (Google Authenticator or similar) to finish signup. For local clicking-around only, you can set `REQUIRE_ADMIN_2FA=false`.

@@ -118,6 +118,13 @@ final class AuthDtos {
     record InviteCreated(UUID employeeId, String email, String inviteUrl, Instant expiresAt) {
     }
 
+    enum InviteStatus { PENDING, EXPIRED }
+
+    /** The latest invite of an employee who has no login yet. The link itself can't be shown again: resend instead. */
+    record InviteResponse(UUID employeeId, String name, String email, Set<Role> roles, Instant sentAt, Instant expiresAt,
+                          InviteStatus status) {
+    }
+
     record OrgSummary(UUID id, String name, String slug, String timezone, String currency) {
     }
 
