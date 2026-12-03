@@ -57,6 +57,12 @@ app:
   # Refresh cookie needs HTTPS in production; set false only for local http.
   secure-cookies: ${SECURE_COOKIES:true}
   refresh-token-days: 30
+  careers:
+    # Cloudflare Turnstile secret for the public apply page. Blank = no captcha check (local only).
+    turnstile-secret: ${TURNSTILE_SECRET:}
+    # clamd host for virus-scanning uploads. Blank = no scan.
+    clamav-host: ${CLAMAV_HOST:}
+    clamav-port: ${CLAMAV_PORT:3310}
   sms:
     username: ${AT_USERNAME:}
     api-key: ${AT_API_KEY:}

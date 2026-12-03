@@ -195,6 +195,14 @@ public class EmployeeService {
         return EmployeeResponse.of(e, true);
     }
 
+    /** For the careers module: a hired candidate becomes an employee (onboarding starts as for any new hire). */
+    @Transactional
+    public UUID createForHire(String firstName, String lastName, String workEmail, String personalEmail, String phone,
+                              LocalDate startDate, UUID departmentId, UUID positionId, UUID managerId, UUID locationId) {
+        return create(new CreateEmployeeRequest(firstName, null, lastName, null, workEmail, personalEmail, phone, null, null, null,
+                departmentId, positionId, managerId, locationId, startDate, null, null, null, null, null, null, null, null, null)).id();
+    }
+
     @Transactional
     EmployeeResponse update(UUID id, UpdateEmployeeRequest r) {
         Employee e = require(id);

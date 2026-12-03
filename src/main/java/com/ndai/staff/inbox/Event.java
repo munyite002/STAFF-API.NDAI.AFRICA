@@ -19,7 +19,9 @@ public enum Event {
     STATUS_CHANGE(true, false, true),
     CHECKLIST_TASK(false, false, false),
     ACCOUNT(true, false, true),
-    GENERAL(false, false, false);
+    GENERAL(false, false, false),
+    RECRUITMENT(false, false, false),
+    INTERVIEW(true, false, false);
 
     final boolean emailByDefault;
     final boolean smsByDefault;

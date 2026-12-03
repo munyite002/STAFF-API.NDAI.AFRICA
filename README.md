@@ -91,6 +91,8 @@ In Swagger, the first admin needs an authenticator app (Google Authenticator or 
 | Inbox | tasks (shared HR tasks complete for everyone), notifications, preferences |
 | Reports | role-shaped dashboard, analytics, 8 reports in JSON or CSV |
 | Privacy | my data export, who viewed my sensitive details, anonymize after retention, breach log, audit log |
+| Careers | job posts (draft → approval → publish → pause/close), versioned apply forms with knockout and scoring questions, question bank, skills dictionary, pipeline stages, applicants with a match score and breakdown, notes, bulk actions, CSV export, interviews (.ics) and scorecards, offers with PDF letter and accept/decline link, convert to employee, talent pool, referrals, internal job board, reports, website webhooks |
+| Careers (public, no login) | `/public/v1`: org profile, job list/detail (cached, ETag, `jsonLd`), `jobs.json`, `jobs.rss`, apply form, uploads, submit, status/withdraw/delete-request/CV update by token, interview .ics, offer view/letter/decision by token, custom-domain lookup, talent-pool renewal |
 | Jobs | accrual, year end, probation, contract and document reminders, birthdays, review/PIP/policy reminders, missing clock-out, absence threshold, stale approvals |
 
 ## Simplifications (known limits)
@@ -107,6 +109,12 @@ Search the code for `SPEC-ASSUMPTION` and `ponytail:` for the details.
   - Sick leave is one 14-day pool, without the pay tiers.
   - Not built: days off in lieu, exact pro-rata accrual, and a locked probation bucket.
 - **Status changes:** applied when made, even with a future effective date.
+- **Careers:**
+  - Virus scan (ClamAV) and captcha (Cloudflare Turnstile) run only when `CLAMAV_HOST` and `TURNSTILE_SECRET` are set.
+  - CVs are PDF or DOCX. There's no OCR for scanned CVs (they score on answers only) and no old `.doc` files.
+  - A custom apply domain must also be added to `CORS_ORIGINS`.
+  - Not built: "save as template" (duplicate a job instead), hiring-manager stage proposals, daily digests.
+  - Candidate links in emails point at the web app: `/careers/status/{token}`, `/offer/{token}`, `/careers/renew/{token}`.
 - **Jobs:** run on one schedule in Nairobi time. There's no per-org timezone dispatcher, job history table or daily digest. Orphan files and old GPS points aren't purged.
 - **Concurrency:** there's no `Idempotency-Key` support, and `If-Match` versioning exists only on employee updates.
 - **Exports:** the data export is a synchronous JSON download, not a zip produced by a background job.

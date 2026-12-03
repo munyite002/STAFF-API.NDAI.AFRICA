@@ -51,6 +51,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Auth endpoints check their own tokens; change-password and 2fa/disable need a signed-in user.
                         .requestMatchers("/api/v1/auth/**", "/api/v1/ical/**").permitAll()
+                        // Careers website API and apply pages: no login; rate limits, captcha and tokens are checked per route.
+                        .requestMatchers("/public/v1/**").permitAll()
                         .requestMatchers("/actuator/health", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error")
                         .permitAll()
                         .anyRequest().authenticated())
@@ -71,6 +73,22 @@ public class SecurityConfig {
         config.setAllowCredentials(true); // the refresh cookie
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
+        // Careers: uploads, submits, status and offer actions come only from the staff portal's own pages
+        // (add a custom apply domain such as https://jobs.example.com to CORS_ORIGINS). First match wins.
+        CorsConfiguration apply = new CorsConfiguration();
+        apply.setAllowedOrigins(config.getAllowedOrigins());
+        apply.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        apply.setAllowedHeaders(List.of("Content-Type", "X-Request-Id"));
+        for (String path : List.of("/public/v1/orgs/*/jobs/*/uploads", "/public/v1/orgs/*/jobs/*/applications",
+                "/public/v1/applications/**", "/public/v1/offers/**", "/public/v1/talent-pool/**")) {
+            source.registerCorsConfiguration(path, apply);
+        }
+        // Job listings are public data: any website may read them.
+        CorsConfiguration read = new CorsConfiguration();
+        read.setAllowedOrigins(List.of("*"));
+        read.setAllowedMethods(List.of("GET", "OPTIONS"));
+        read.setExposedHeaders(List.of("ETag", "Retry-After"));
+        source.registerCorsConfiguration("/public/v1/**", read);
         return source;
     }
 

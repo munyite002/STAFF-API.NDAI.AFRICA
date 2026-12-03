@@ -106,6 +106,11 @@ public class DocumentService {
         return add(employeeId, category, title, f.getId(), null, null, confidential, visibleToEmployee);
     }
 
+    /** Files another module already stored (a hired candidate's CV), added as an employee document. */
+    public EmployeeDocument attachFile(UUID employeeId, Category category, String title, UUID fileId) {
+        return add(employeeId, category, title, fileId, null, null, false, true);
+    }
+
     /** Streams a document's file if the caller may see it; audited (DO-03). */
     public ResponseEntity<byte[]> download(UUID documentId) {
         EmployeeDocument d = visible(documentId);

@@ -86,6 +86,16 @@ public class FileService {
         return TenantEntity.owned(files.findById(id), "File");
     }
 
+    /** Removes the record and its bytes (retention and data-deletion requests). */
+    public void delete(StoredFile f) {
+        try {
+            Files.deleteIfExists(root.resolve(f.getOrgId().toString()).resolve(f.storageKey));
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not delete file", e);
+        }
+        files.delete(f);
+    }
+
     public byte[] read(StoredFile f) {
         try {
             return Files.readAllBytes(root.resolve(f.getOrgId().toString()).resolve(f.storageKey));
@@ -125,7 +135,7 @@ public class FileService {
     }
 
     /** Magic bytes; Office files are checked inside the zip (DO-01). Null when unknown or refused. */
-    static String sniff(byte[] b) {
+    public static String sniff(byte[] b) {
         if (b.length >= 5 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F' && b[4] == '-') return PDF;
         if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return PNG;
         if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return JPEG;

@@ -193,6 +193,13 @@ public class ContractService {
         return response(c, warnings);
     }
 
+    /** For the careers module: the contract from an accepted offer. */
+    @Transactional
+    public UUID createForHire(UUID employeeId, Contract.Type type, LocalDate startDate, LocalDate endDate, int probationMonths,
+                              BigDecimal basicPay, String currency) {
+        return create(employeeId, new ContractRequest(type, startDate, endDate, probationMonths, null, basicPay, currency, null, null)).id();
+    }
+
     @Transactional
     ContractResponse patch(UUID contractId, ContractPatch p) {
         Contract c = contract(contractId);
